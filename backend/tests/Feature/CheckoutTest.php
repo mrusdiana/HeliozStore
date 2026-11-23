@@ -121,6 +121,10 @@ class CheckoutTest extends TestCase
 
         $this->buyNow()->assertStatus(502)
             ->assertJsonPath('message', 'Payment service is unavailable. Please try again.');
+
+        // Nothing is left behind: no order, stock untouched.
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(5, $this->product->fresh()->stock);
     }
 
     public function test_settlement_marks_paid_and_queues_completion(): void

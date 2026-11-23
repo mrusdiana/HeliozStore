@@ -17,6 +17,20 @@ class GameRequest extends FormRequest
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
+    // Multipart forms send every value as text; store min/max as numbers so the JSON stays clean.
+    protected function prepareForValidation(): void
+    {
+        if (is_array($this->account_fields)) {
+            $this->merge(['account_fields' => array_map(
+                fn ($f) => is_array($f) ? array_merge($f, array_map(
+                    fn ($v) => is_numeric($v) ? (int) $v : $v,
+                    array_intersect_key($f, ['min' => 0, 'max' => 0]),
+                )) : $f,
+                $this->account_fields,
+            )]);
+        }
+    }
+
     public function rules(): array
     {
         return [

@@ -25,6 +25,8 @@ class ProductResource extends JsonResource
             'game' => $this->whenLoaded('game', fn () => [
                 'name' => $this->game->name,
                 'slug' => $this->game->slug,
+                'currency_name' => $this->game->currency_name,
+                'image_url' => $this->game->image_url,
             ]),
         ];
     }

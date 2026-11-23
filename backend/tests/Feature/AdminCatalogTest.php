@@ -54,10 +54,14 @@ class AdminCatalogTest extends TestCase
         Storage::fake('public');
         $admin = $this->admin();
 
-        $game = $this->actingAs($admin)->post('/api/admin/games', $this->gameForm(['banner' => $this->png('wide.png')]), ['Accept' => 'application/json'])
+        $game = $this->actingAs($admin)->post('/api/admin/games', $this->gameForm([
+            'banner' => $this->png('wide.png'),
+            'account_fields' => [['key' => 'player_id', 'label' => 'Player ID', 'type' => 'numeric', 'min' => '8', 'max' => '12']],
+        ]), ['Accept' => 'application/json'])
             ->assertCreated()->json();
 
         Storage::disk('public')->assertExists($game['banner_path']);
+        $this->assertSame(8, $game['account_fields'][0]['min']); // multipart text → number
         $this->getJson("/api/games/{$game['slug']}")->assertOk()->assertJsonPath('data.banner_url', asset('storage/'.$game['banner_path']));
     }
 

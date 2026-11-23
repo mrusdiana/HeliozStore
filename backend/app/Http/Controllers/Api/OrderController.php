@@ -68,7 +68,7 @@ class OrderController extends Controller
             ]]);
         }
 
-        $order = DB::transaction(function () use ($user, $lines, $request) {
+        $order = DB::transaction(function () use ($user, $lines, $request, $midtrans) {
             
             $products = Product::with('game')->whereIn('id', $lines->pluck('product_id'))->lockForUpdate()->get()->keyBy('id');
 
@@ -114,12 +114,16 @@ class OrderController extends Controller
                 $user->cartItems()->delete();
             }
 
-            return $order;
+            // Token dibuat di dalam transaksi: kalau Midtrans gagal (502), order, stok, dan keranjang ikut dibatalkan.
+            // shortcut: baris produk terkunci selama panggilan Midtrans (maks 15 detik); pindah ke antrian kalau trafik tinggi.
+            return [$order, $midtrans->createSnapToken($order, $request->payment_method)];
         });
+
+        [$order, $snapToken] = $order;
 
         return response()->json([
             'order' => new OrderResource($order->load('items')),
-            'snap_token' => $midtrans->createSnapToken($order, $request->payment_method),
+            'snap_token' => $snapToken,
         ], 201);
         
     }
