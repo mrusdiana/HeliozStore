@@ -1,27 +1,43 @@
 <script setup>
-import { computed } from 'vue'
+import { watch } from 'vue'
 import { useRoute } from 'vue-router'
 import OrderPanel from '@/components/store/OrderPanel.vue'
 import StatusState from '@/components/ui/StatusState.vue'
-import { orders } from '@/data/mock'
+import api, { errorMessage } from '@/services/api'
+import { pay as openSnap } from '@/services/snap'
+import { useOrder } from '@/composables/useOrder'
+import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
-// TODO: API — GET /orders/{number} (response is wrapped in `data`); while status is 'paid', refetch every 3s until 'completed'.
-const order = computed(() => orders.find((o) => o.order_number === route.params.number))
+const toast = useToastStore()
+const number = () => route.params.number
+const { order, loading, notFound, error, load } = useOrder(async () => (await api.get(`/orders/${number()}`)).data.data)
+watch(() => route.params.number, () => load(), { immediate: true })
 
 async function check(done) {
-  // TODO: API — POST /orders/{number}/check-payment and replace the order with the response.
-  await new Promise((r) => setTimeout(r, 600))
+  try {
+    order.value = (await api.post(`/orders/${number()}/check-payment`)).data.data
+  } catch (e) {
+    toast.show(errorMessage(e), 'danger')
+  }
   done()
 }
-function pay() {
-  // TODO: API — POST /orders/{number}/pay → window.snap.pay(snap_token).
+
+async function pay() {
+  try {
+    await openSnap((await api.post(`/orders/${number()}/pay`)).data.snap_token)
+    await load({ quiet: true })
+  } catch (e) {
+    toast.show(e.response ? errorMessage(e) : e.message, 'danger')
+  }
 }
 </script>
 
 <template>
   <div class="container-app max-w-3xl pt-6">
-    <StatusState v-if="!order" title="We couldn't find that.">
+    <div v-if="loading" class="space-y-4"><div class="skeleton h-16" /><div class="skeleton h-28" /><div class="skeleton h-40" /></div>
+    <StatusState v-else-if="error" type="error" @retry="load" />
+    <StatusState v-else-if="notFound || !order" title="We couldn't find that.">
       <RouterLink to="/orders" class="btn-secondary mt-2">My orders</RouterLink>
     </StatusState>
     <OrderPanel v-else :order="order" @check="check" @pay="pay" />

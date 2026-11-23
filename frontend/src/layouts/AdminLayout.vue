@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, Receipt, Gamepad2, Package, Image, Store, LogOut, Menu, X } from 'lucide-vue-next'
 import AppLogo from '@/components/ui/AppLogo.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -20,8 +21,10 @@ const links = [
 ]
 const item = 'flex min-h-11 items-center gap-3 rounded-btn px-3 text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-text'
 
-function signOut() {
-  auth.signOut()
+const confirmOut = ref(false)
+async function signOut() {
+  confirmOut.value = false
+  await auth.signOut()
   router.push('/')
 }
 </script>
@@ -46,7 +49,7 @@ function signOut() {
       </RouterLink>
       <div class="mt-auto space-y-1 border-t border-line pt-3">
         <RouterLink to="/" :class="item"><Store class="size-4" aria-hidden="true" />Back to store</RouterLink>
-        <button type="button" :class="[item, 'w-full']" @click="signOut"><LogOut class="size-4" aria-hidden="true" />Sign out</button>
+        <button type="button" :class="[item, 'w-full']" @click="confirmOut = true"><LogOut class="size-4" aria-hidden="true" />Sign out</button>
       </div>
     </aside>
     <div v-if="open" class="fixed inset-0 z-40 bg-black/60 lg:hidden" aria-hidden="true" @click="open = false" />
@@ -54,5 +57,6 @@ function signOut() {
     <main class="min-w-0 p-4 sm:p-6 lg:p-8">
       <RouterView />
     </main>
+    <ConfirmDialog :open="confirmOut" title="Sign out?" text="You will need to sign in again to see your cart and orders." confirm-label="Sign out" @confirm="signOut" @cancel="confirmOut = false" />
   </div>
 </template>

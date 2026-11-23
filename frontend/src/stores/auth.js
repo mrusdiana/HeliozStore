@@ -1,26 +1,39 @@
-import api from "@/services/api";
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import api from '@/services/api'
 
-const user = reff(null)
-const ready = ref(false)
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref(null)
+  const ready = ref(false)
 
-async function init() {
-  if(ready.value) return 
-  if(localStorage.getItem('token')) {
-    try { user.value = (await api.get('/auth/me')).data.user } catch { localStorage.removeItem('token')}
+  const isSignedIn = computed(() => !!user.value)
+  const isAdmin = computed(() => user.value?.role === 'admin')
+
+  async function init() {
+    if (ready.value) return
+    if (localStorage.getItem('token')) {
+      try {
+        user.value = (await api.get('/auth/me')).data.user
+      } catch {
+        localStorage.removeItem('token')
+      }
+    }
+    ready.value = true
   }
 
-  ready.value = true
-}
+  function setSession(data) {
+    localStorage.setItem('token', data.token)
+    user.value = data.user
+  }
 
-async function login(form) {
-  const {data} = await api.post('/auth/login', { email: form.email, password: form.password})
+  const login = async (form) => setSession((await api.post('/auth/login', { email: form.email, password: form.password })).data)
+  const register = async (form) => setSession((await api.post('/auth/register', form)).data)
 
-  localStorage.setItem('token', data.token)
-  user.value = data.user
-}
+  async function signOut() {
+    await api.post('/auth/logout').catch(() => {})
+    localStorage.removeItem('token')
+    user.value = null
+  }
 
-async function signOut() {
-  await api.post('/auth/logout').catch(() => {})
-  localStorage.removeItem('token');
-  user.value = null
-}
+  return { user, ready, isSignedIn, isAdmin, init, login, register, signOut }
+})

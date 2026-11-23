@@ -3,7 +3,6 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, X } from 'lucide-vue-next'
 
-// Search lives in the URL (?search=) so it survives refresh and can be shared. Debounced 300ms.
 const route = useRoute()
 const router = useRouter()
 const text = ref(route.query.search ?? '')

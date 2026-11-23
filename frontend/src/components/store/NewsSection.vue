@@ -1,10 +1,9 @@
 <script setup>
 import { ArrowRight } from 'lucide-vue-next'
 import AppImage from '@/components/ui/AppImage.vue'
-import { news } from '@/data/mock'
+import { news } from '@/data/content'
 import { formatDate } from '@/utils/format'
 
-// TODO: API — no news endpoint yet. Replace `news` with GET /news when the backend adds it.
 const day = (d) => formatDate(d).split(',')[0]
 </script>
 

@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ImagePlus } from 'lucide-vue-next'
 
-// v-model holds the File; `current` is the saved image URL when editing.
 const file = defineModel({ type: [File, null], default: null })
 const props = defineProps({ current: String, wide: Boolean, label: { type: String, default: 'Image' }, error: String })
 const preview = ref(null)

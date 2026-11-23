@@ -1,6 +1,5 @@
 <script setup>
-// Horizontal bars with direct labels (name left, value right). Used for "Best-selling games".
-defineProps({ items: { type: Array, required: true } }) // [{ name, percent, items_sold }]
+defineProps({ items: { type: Array, required: true } })
 </script>
 
 <template>

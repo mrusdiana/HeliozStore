@@ -4,7 +4,6 @@ import PromoCard from './PromoCard.vue'
 
 defineProps({ promos: { type: Array, required: true } })
 
-// Counts down to the end of the local day. shortcut: no end time from the API yet; add one if sales get real schedules.
 const left = ref(['00', '00', '00'])
 let timer
 function tick() {
@@ -23,7 +22,6 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <section class="rounded-[18px] border border-primary/40 bg-surface p-3 sm:p-5" aria-labelledby="flash-title">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <!-- Blinking live dot -->
       <span class="relative flex size-3 shrink-0" aria-hidden="true">
         <span class="absolute inline-flex size-full animate-ping rounded-full bg-primary-hover opacity-75" />
         <span class="relative inline-flex size-3 rounded-full bg-primary" />

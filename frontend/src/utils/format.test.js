@@ -1,4 +1,3 @@
-// Quick self-check: node src/utils/format.test.js
 import assert from 'node:assert'
 import { formatMoney, formatAccount, formatDate } from './format.js'
 

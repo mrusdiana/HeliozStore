@@ -2,7 +2,6 @@
 import { ref, watch } from 'vue'
 import { Gamepad2 } from 'lucide-vue-next'
 
-// Image with a reserved box (no layout shift) and a fallback icon when the URL is missing or broken.
 const props = defineProps({ src: String, alt: { type: String, required: true }, eager: Boolean })
 const failed = ref(false)
 watch(() => props.src, () => (failed.value = false))

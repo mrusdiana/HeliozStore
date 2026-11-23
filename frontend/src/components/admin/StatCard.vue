@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { TrendingUp, TrendingDown } from 'lucide-vue-next'
 
-// `previous` is optional; when given, the card shows the change in text + arrow (never color alone).
 const props = defineProps({ label: String, value: String, icon: Object, current: Number, previous: Number, note: String })
 const change = computed(() => {
   if (props.previous == null || !props.previous) return null

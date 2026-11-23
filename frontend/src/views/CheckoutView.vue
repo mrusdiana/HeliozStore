@@ -7,6 +7,8 @@ import PaymentMethodPicker from '@/components/store/PaymentMethodPicker.vue'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
 import { formatAccount, formatMoney } from '@/utils/format'
+import api, { errorMessage } from '@/services/api'
+import { pay } from '@/services/snap'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,7 +16,7 @@ const cart = useCartStore()
 const auth = useAuthStore()
 const buyNow = computed(() => route.query.mode === 'buy-now')
 const placing = ref(false)
-// Pre-filled from the game page for Buy now; picked here for cart checkout.
+const error = ref('')
 const paymentMethod = ref(cart.buyNowItem?.payment_method ?? null)
 
 const items = computed(() =>
@@ -24,24 +26,45 @@ const items = computed(() =>
 )
 const total = computed(() => items.value.reduce((s, i) => s + i.product.price * i.quantity, 0))
 
-// Nothing to pay for (e.g. refresh cleared the Buy now item) → go back.
-onMounted(() => {
-  // The cart needs an account; Buy now works for guests.
+onMounted(async () => {
   if (!buyNow.value && !auth.isSignedIn) return router.replace({ name: 'login', query: { redirect: route.fullPath } })
+  if (!buyNow.value) await cart.load().catch(() => {})
   if (!items.value.length) router.replace(buyNow.value ? '/' : '/cart')
 })
 
 async function placeOrder() {
   placing.value = true
-  // TODO: API — POST /orders { source: 'cart', payment_method } or
-  // { source: 'buy_now', product_id, quantity, account_data, payment_method, contact_email, contact_whatsapp }.
-  // Then open window.snap.pay(snap_token) and, when the popup closes, go to /orders/{order_number}.
-  await new Promise((r) => setTimeout(r, 600))
+  error.value = ''
+  const item = cart.buyNowItem
+  const body = buyNow.value
+    ? {
+        source: 'buy_now',
+        product_id: item.product.id,
+        quantity: item.quantity,
+        account_data: item.account_data,
+        payment_method: paymentMethod.value,
+        contact_email: item.contact.email,
+        contact_whatsapp: item.contact.whatsapp || null,
+      }
+    : { source: 'cart', payment_method: paymentMethod.value }
+
+  let data
+  try {
+    data = (await api.post('/orders', body)).data
+  } catch (e) {
+    const errors = e.response?.data?.errors
+    error.value = errors ? Object.values(errors)[0][0] : errorMessage(e)
+    placing.value = false
+    return
+  }
+
+  if (!buyNow.value) cart.reset()
+  await pay(data.snap_token).catch(() => {})
   placing.value = false
-  const number = 'TOP-20261111-A9XZ' // from response.order.order_number
-  // Guests track by number + email; signed-in buyers see it in My orders.
+  const { order_number: number, contact } = data.order
+  cart.buyNowItem = null
   if (auth.isSignedIn) router.push({ name: 'order', params: { number } })
-  else router.push({ name: 'track', query: { number, email: cart.buyNowItem?.contact?.email } })
+  else router.push({ name: 'track', query: { number, email: contact.email } })
 }
 </script>
 
@@ -79,6 +102,7 @@ async function placeOrder() {
       <button type="button" class="btn-primary w-full" :disabled="placing || !items.length || !paymentMethod" @click="placeOrder">
         {{ placing ? 'Placing order…' : 'Place order & pay' }}
       </button>
+      <p v-if="error" class="error-text text-center" role="alert">{{ error }}</p>
       <p class="flex items-center justify-center gap-1.5 text-[13px] text-muted">
         <ShieldCheck class="size-4" aria-hidden="true" />Secure payment by Midtrans
       </p>

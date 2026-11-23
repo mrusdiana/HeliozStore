@@ -1,34 +1,44 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/admin/PageHeader.vue'
 import ImageUpload from '@/components/admin/ImageUpload.vue'
-import { adminGames, banners } from '@/data/mock'
+import api from '@/services/api'
+import { firstError, saveForm } from '@/services/adminForm'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
-// TODO: API — when editing, load the banner from the API instead of the mock.
-const editing = banners.find((b) => b.id === Number(route.params.id))
+const id = route.params.id
+const editing = ref(null)
+const adminGames = ref([])
 
-const form = reactive({
-  title: editing?.title ?? '',
-  subtitle: editing?.subtitle ?? '',
-  game_id: adminGames.find((g) => g.slug === editing?.game_slug)?.id ?? adminGames[0].id,
-  sort_order: editing?.sort_order ?? 0,
-  is_active: editing?.is_active ?? true,
-  image: null,
-})
+const form = reactive({ title: '', subtitle: '', game_id: null, sort_order: 0, is_active: true, image: null })
+const error = ref('')
 const saving = ref(false)
+
+onMounted(async () => {
+  adminGames.value = (await api.get('/admin/games')).data
+  form.game_id ??= adminGames.value[0]?.id
+  if (!id) return
+  const b = (await api.get(`/admin/banners/${id}`)).data
+  editing.value = b
+  Object.assign(form, { title: b.title, subtitle: b.subtitle ?? '', game_id: b.game_id, sort_order: b.sort_order, is_active: b.is_active })
+})
 
 async function save() {
   saving.value = true
-  // TODO: API — FormData → POST /admin/banners or POST /admin/banners/{id} with _method=PUT.
-  await new Promise((r) => setTimeout(r, 500))
-  saving.value = false
-  toast.show('Banner saved')
-  router.push('/admin/banners')
+  error.value = ''
+  try {
+    await saveForm('banners', id, form)
+    toast.show('Banner saved')
+    router.push('/admin/banners')
+  } catch (e) {
+    error.value = firstError(e)
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -50,6 +60,7 @@ async function save() {
       <input v-model="form.is_active" type="checkbox" class="size-5 accent-primary" />
       <span class="font-semibold">Active</span><span class="text-sm text-muted">Shown on the home page</span>
     </label>
+    <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     <div class="flex justify-end gap-2 border-t border-line pt-5">
       <RouterLink to="/admin/banners" class="btn-ghost">Cancel</RouterLink>
       <button type="submit" class="btn-primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save banner' }}</button>

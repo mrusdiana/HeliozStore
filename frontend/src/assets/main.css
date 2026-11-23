@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 
-/* Design tokens from DESIGN.md §2 (v3 Immersive Royal Blue). Use as Tailwind classes: bg-surface, text-muted, border-line, etc. */
 @theme {
   --color-bg: #05080f;
   --color-surface: #0a1020;
@@ -59,12 +58,10 @@
   }
 }
 
-/* Base button as a utility so the variants below can @apply it (Tailwind v4 rule). */
 @utility btn {
   @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-btn px-4 text-sm font-semibold whitespace-nowrap transition duration-200 ease-out-soft disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-/* A few reusable classes so templates stay short. Everything else is plain Tailwind utilities. */
 @layer components {
   .container-app {
     @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6;

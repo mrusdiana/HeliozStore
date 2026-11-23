@@ -5,7 +5,6 @@ import OrderTimeline from './OrderTimeline.vue'
 import OrderStatusBadge from '@/components/ui/OrderStatusBadge.vue'
 import { formatAccount, formatDate, formatMoney } from '@/utils/format'
 
-// Shared by /orders/:number (signed in) and /track (guest). The parent decides which API to call.
 defineProps({ order: { type: Object, required: true } })
 const emit = defineEmits(['pay', 'check'])
 const checking = ref(false)

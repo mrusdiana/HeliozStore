@@ -1,35 +1,55 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import PageHeader from '@/components/admin/PageHeader.vue'
 import ActiveBadge from '@/components/admin/ActiveBadge.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import StatusState from '@/components/ui/StatusState.vue'
 import StockBadge from '@/components/ui/StockBadge.vue'
 import BarList from '@/components/admin/BarList.vue'
-import { adminGames, adminProducts, dashboard } from '@/data/mock'
+import api, { errorMessage } from '@/services/api'
+import { useLoad } from '@/composables/useLoad'
 import { formatMoney } from '@/utils/format'
 import { useToastStore } from '@/stores/toast'
 
-// TODO: API — GET /admin/products?game_id=&page=.
-const gameId = ref(1)
-const list = computed(() => adminProducts.filter((p) => !gameId.value || p.game_id === gameId.value))
-const toDelete = ref(null)
+const route = useRoute()
+const router = useRouter()
 const toast = useToastStore()
+const gameId = ref(Number(route.query.game_id) || 0)
+watch(gameId, (v) => {
+  router.replace({ query: { game_id: v || undefined } })
+  load()
+})
 
-function confirmDelete() {
-  // TODO: API — DELETE /admin/products/{id}; 409 → "Set it to inactive instead".
-  toast.show('This package has orders. Set it to inactive instead.', 'danger')
+const { data: list, loading, error, load } = useLoad(
+  async () => (await api.get('/admin/products', { params: { game_id: gameId.value || undefined } })).data,
+  [],
+)
+const { data: adminGames } = useLoad(async () => (await api.get('/admin/games')).data, [])
+const { data: topGames } = useLoad(async () => (await api.get('/admin/dashboard')).data.top_games, [])
+const toDelete = ref(null)
+
+async function confirmDelete() {
+  const item = toDelete.value
   toDelete.value = null
+  try {
+    await api.delete(`/admin/products/${item.id}`)
+    toast.show('Deleted')
+    load()
+  } catch (e) {
+    toast.show(errorMessage(e), 'danger')
+  }
 }
 </script>
 
 <template>
-  <PageHeader title="Packages" new-to="/admin/packages/new" new-label="New package" />
-  <!-- TODO: API — `top_games` from GET /admin/dashboard -->
-  <section class="card mb-6 p-4 sm:p-6" aria-labelledby="best-title">
+  <PageHeader title="Packages" :new-to="gameId ? `/admin/packages/new?game_id=${gameId}` : '/admin/packages/new'" new-label="New package" />
+    <section class="card mb-6 p-4 sm:p-6" aria-labelledby="best-title">
     <h2 id="best-title" class="text-lg font-semibold">Best-selling games</h2>
     <p class="mb-5 text-sm text-muted">Share of items sold, last 30 days</p>
-    <BarList :items="dashboard.top_games" class="grid gap-x-8 gap-y-3 space-y-0 md:grid-cols-2" />
+    <BarList v-if="topGames.length" :items="topGames" class="grid gap-x-8 gap-y-3 space-y-0 md:grid-cols-2" />
+    <p v-else class="text-sm text-muted">No sales yet.</p>
   </section>
   <label class="mb-4 block sm:max-w-xs">
     <span class="sr-only">Filter by game</span>
@@ -39,6 +59,10 @@ function confirmDelete() {
     </select>
   </label>
 
+  <div v-if="loading" class="space-y-2"><div v-for="n in 6" :key="n" class="skeleton h-14" /></div>
+  <StatusState v-else-if="error" type="error" @retry="load" />
+  <StatusState v-else-if="!list.length" title="No packages yet" />
+  <template v-else>
   <div class="card hidden overflow-x-auto md:block">
     <table class="w-full text-left text-sm">
       <thead class="border-b border-line text-xs tracking-wider text-muted uppercase">
@@ -70,5 +94,6 @@ function confirmDelete() {
       <button type="button" class="btn-icon text-muted hover:text-danger" :aria-label="`Delete ${p.name}`" @click="toDelete = p"><Trash2 class="size-4" /></button>
     </li>
   </ul>
+  </template>
   <ConfirmDialog :open="!!toDelete" :title="`Delete ${toDelete?.name}?`" text="This cannot be undone." @confirm="confirmDelete" @cancel="toDelete = null" />
 </template>

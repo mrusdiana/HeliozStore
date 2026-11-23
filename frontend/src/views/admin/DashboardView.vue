@@ -5,22 +5,28 @@ import StatCard from '@/components/admin/StatCard.vue'
 import ColumnChart from '@/components/admin/ColumnChart.vue'
 import BarList from '@/components/admin/BarList.vue'
 import OrderStatusBadge from '@/components/ui/OrderStatusBadge.vue'
-import { dashboard as d, orders } from '@/data/mock'
+import StatusState from '@/components/ui/StatusState.vue'
+import api from '@/services/api'
+import { useLoad } from '@/composables/useLoad'
 import { ORDER_STATUS, formatDate, formatMoney } from '@/utils/format'
 
-// TODO: API — GET /admin/dashboard (recent orders come in `recent_orders`).
+const { data: d, loading, error, load } = useLoad(async () => (await api.get('/admin/dashboard')).data)
 const todayLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 const shortMoney = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}jt` : v >= 1e3 ? `${Math.round(v / 1e3)}rb` : String(v))
 const revenue = computed(() =>
-  d.revenue_7d.map((r) => {
+  (d.value?.revenue_7d ?? []).map((r) => {
     const date = new Date(r.date)
     return { label: formatDate(r.date).split(',')[0], short: date.toLocaleDateString('en-GB', { weekday: 'short' }), value: r.revenue }
   }),
 )
-const weekTotal = computed(() => d.revenue_7d.reduce((s, r) => s + r.revenue, 0))
-const statusTotal = computed(() => Object.values(d.status_counts).reduce((a, b) => a + b, 0))
+const weekTotal = computed(() => revenue.value.reduce((s, r) => s + r.value, 0))
+const counts = computed(() => d.value?.status_counts ?? {})
+const statusTotal = computed(() => Object.values(counts.value).reduce((a, b) => a + b, 0))
 const statusRows = computed(() =>
-  Object.entries(ORDER_STATUS).map(([key, s]) => ({ key, ...s, count: d.status_counts[key] ?? 0, pct: Math.round(((d.status_counts[key] ?? 0) / statusTotal.value) * 100) })),
+  Object.entries(ORDER_STATUS).map(([key, s]) => {
+    const count = counts.value[key] ?? 0
+    return { key, ...s, count, pct: statusTotal.value ? Math.round((count / statusTotal.value) * 100) : 0 }
+  }),
 )
 const toneBar = { warning: 'bg-warning', primary: 'bg-primary', success: 'bg-success', danger: 'bg-danger' }
 </script>
@@ -35,6 +41,9 @@ const toneBar = { warning: 'bg-warning', primary: 'bg-primary', success: 'bg-suc
       <RouterLink to="/admin/orders" class="btn-secondary">View all orders</RouterLink>
     </div>
 
+    <div v-if="loading" class="grid grid-cols-2 gap-3 lg:grid-cols-4"><div v-for="n in 4" :key="n" class="skeleton h-32" /></div>
+    <StatusState v-else-if="error" type="error" @retry="load" />
+    <template v-else>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard label="Revenue today" :value="formatMoney(d.today.revenue)" :icon="Wallet" :current="d.today.revenue" :previous="d.yesterday.revenue" />
       <StatCard label="Orders today" :value="String(d.today.orders)" :icon="ShoppingBag" :current="d.today.orders" :previous="d.yesterday.orders" />
@@ -70,13 +79,14 @@ const toneBar = { warning: 'bg-warning', primary: 'bg-primary', success: 'bg-suc
       <section class="card p-4 sm:p-6" aria-labelledby="top-title">
         <h2 id="top-title" class="mb-1 text-lg font-semibold">Best-selling games</h2>
         <p class="mb-5 text-sm text-muted">Share of items sold, last 30 days</p>
-        <BarList :items="d.top_games" />
+        <BarList v-if="d.top_games.length" :items="d.top_games" />
+        <p v-else class="text-sm text-muted">No sales yet.</p>
       </section>
 
       <section class="card overflow-hidden" aria-labelledby="recent-title">
         <h2 id="recent-title" class="border-b border-line p-4 text-lg font-semibold sm:px-6">Recent orders</h2>
         <ul class="divide-y divide-line">
-          <li v-for="o in orders" :key="o.id">
+          <li v-for="o in d.recent_orders" :key="o.order_number">
             <RouterLink :to="`/admin/orders/${o.order_number}`" class="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2/60 sm:px-6">
               <div class="min-w-0 flex-1">
                 <p class="font-mono text-sm font-semibold">{{ o.order_number }}</p>
@@ -90,5 +100,6 @@ const toneBar = { warning: 'bg-warning', primary: 'bg-primary', success: 'bg-suc
         </ul>
       </section>
     </div>
+    </template>
   </div>
 </template>

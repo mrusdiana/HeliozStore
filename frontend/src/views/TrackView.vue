@@ -1,37 +1,46 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from 'lucide-vue-next'
 import OrderPanel from '@/components/store/OrderPanel.vue'
-import { orders } from '@/data/mock'
+import api, { errorMessage } from '@/services/api'
+import { pay as openSnap } from '@/services/snap'
+import { useOrder } from '@/composables/useOrder'
+import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToastStore()
 const form = reactive({ number: route.query.number ?? '', email: route.query.email ?? '' })
-const order = ref(null)
-const error = ref('')
-const searching = ref(false)
+const searched = ref(null)
 
-async function search() {
-  error.value = ''
-  searching.value = true
-  router.replace({ query: { number: form.number.trim(), email: form.email.trim() } })
-  // TODO: API — GET /orders/track?number=&email= (wrapped in `data`); 404 → show the error below. Poll every 3s while 'paid'.
-  await new Promise((r) => setTimeout(r, 400))
-  order.value = orders.find((o) => o.order_number === form.number.trim().toUpperCase()) ?? null
-  if (!order.value) error.value = "We couldn't find an order with that number and email."
-  searching.value = false
+const { order, loading: searching, notFound, error: failed, load } = useOrder(
+  async () => (await api.get('/orders/track', { params: searched.value })).data.data,
+)
+const error = computed(() =>
+  notFound.value ? "We couldn't find an order with that number and email." : failed.value ? 'Something went wrong. Please try again.' : '',
+)
+
+function search() {
+  searched.value = { number: form.number.trim(), email: form.email.trim() }
+  router.replace({ query: searched.value })
+  return load()
 }
 
 async function check(done) {
-  await search() // TODO: API — the track endpoint already re-checks Midtrans.
+  await load({ quiet: true })
   done()
 }
-function pay() {
-  // TODO: API — POST /orders/track/pay { number, email } → window.snap.pay(snap_token).
+
+async function pay() {
+  try {
+    await openSnap((await api.post('/orders/track/pay', searched.value)).data.snap_token)
+    await load({ quiet: true })
+  } catch (e) {
+    toast.show(e.response ? errorMessage(e) : e.message, 'danger')
+  }
 }
 
-// Coming back from checkout as a guest fills the form; search right away.
 onMounted(() => form.number && form.email && search())
 </script>
 
@@ -49,7 +58,7 @@ onMounted(() => form.number && form.email && search())
       </div>
       <div>
         <label for="track-email" class="label">Email</label>
-        <input id="track-email" v-model="form.email" type="email" class="field" placeholder="you@example.com" required autocomplete="email" />
+        <input id="track-email" v-model="form.email" type="email" class="field" placeholder="Email" required autocomplete="email" />
       </div>
       <button type="submit" class="btn-primary" :disabled="searching">
         <Search class="size-4" aria-hidden="true" />{{ searching ? 'Searching…' : 'Track' }}

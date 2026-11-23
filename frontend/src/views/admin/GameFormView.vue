@@ -1,39 +1,60 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/admin/PageHeader.vue'
 import ImageUpload from '@/components/admin/ImageUpload.vue'
 import AccountFieldsEditor from '@/components/admin/AccountFieldsEditor.vue'
-import { adminGames, genres } from '@/data/mock'
+import api from '@/services/api'
+import { firstError, saveForm } from '@/services/adminForm'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
-// TODO: API — when editing, load GET /admin/games/{id} instead of the mock.
-const editing = adminGames.find((g) => g.id === Number(route.params.id))
+const id = route.params.id
+const editing = ref(null)
+const genres = ref([])
 
 const form = reactive({
-  name: editing?.name ?? '',
-  genre: editing?.genre ?? '',
-  currency_name: editing?.currency_name ?? '',
-  account_instructions: editing?.account_instructions ?? '',
-  account_fields: structuredClone(editing?.account_fields ?? [{ key: 'user_id', label: 'User ID', type: 'numeric', min: 5, max: 12, placeholder: '' }]),
-  is_active: editing?.is_active ?? true,
-  sort_order: editing?.sort_order ?? 0,
+  name: '',
+  genre: '',
+  currency_name: '',
+  account_instructions: '',
+  account_fields: [{ key: 'user_id', label: 'User ID', type: 'numeric', min: 5, max: 12, placeholder: '' }],
+  is_active: true,
+  sort_order: 0,
   image: null,
   banner: null,
 })
 const errors = ref({})
+const error = ref('')
 const saving = ref(false)
+
+onMounted(async () => {
+  genres.value = (await api.get('/genres')).data
+  if (!id) return
+  const g = (await api.get(`/admin/games/${id}`)).data
+  editing.value = g
+  Object.assign(form, {
+    name: g.name, genre: g.genre, currency_name: g.currency_name, account_instructions: g.account_instructions ?? '',
+    account_fields: g.account_fields, is_active: g.is_active, sort_order: g.sort_order,
+  })
+})
 
 async function save() {
   saving.value = true
-  // TODO: API — build FormData; POST /admin/games or POST /admin/games/{id} with _method=PUT. Map 422 errors into `errors`.
-  await new Promise((r) => setTimeout(r, 500))
-  saving.value = false
-  toast.show('Game saved')
-  router.push('/admin/games')
+  errors.value = {}
+  error.value = ''
+  try {
+    await saveForm('games', id, form)
+    toast.show('Game saved')
+    router.push('/admin/games')
+  } catch (e) {
+    errors.value = e.response?.data?.errors ?? {}
+    error.value = firstError(e)
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -64,6 +85,7 @@ async function save() {
       <input v-model="form.is_active" type="checkbox" class="size-5 accent-primary" />
       <span class="font-semibold">Active</span><span class="text-sm text-muted">Shown in the store</span>
     </label>
+    <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     <div class="flex justify-end gap-2 border-t border-line pt-5">
       <RouterLink to="/admin/games" class="btn-ghost">Cancel</RouterLink>
       <button type="submit" class="btn-primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save game' }}</button>

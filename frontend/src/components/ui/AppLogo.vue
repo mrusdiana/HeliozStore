@@ -1,9 +1,7 @@
 <script setup>
 import { useId } from 'vue'
 
-// HeliozStore mark: a processor chip with an "H" split by a lightning bolt. Same artwork as public/favicon.svg.
 defineProps({ to: { type: String, default: '/' } })
-// Unique gradient id: a hidden copy of the logo (e.g. mobile header) would otherwise break the visible one.
 const id = useId()
 const pins = [22, 32, 42]
 </script>

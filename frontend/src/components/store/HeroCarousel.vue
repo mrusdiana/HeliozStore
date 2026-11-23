@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import AppImage from '@/components/ui/AppImage.vue'
 
-// DESIGN.md §3 HeroCarousel: 5s autoplay, pauses on hover/focus/touch, off for reduced motion.
 const props = defineProps({ banners: { type: Array, required: true } })
 const index = ref(0)
 const paused = ref(false)

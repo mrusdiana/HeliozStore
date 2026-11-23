@@ -2,7 +2,6 @@
 import { Instagram, Youtube, Mail, MessageCircle } from 'lucide-vue-next'
 import AppLogo from '@/components/ui/AppLogo.vue'
 
-// Social and support links are placeholders until the store has real accounts.
 const socials = [
   { icon: Instagram, label: 'Instagram', href: '#' },
   { icon: Youtube, label: 'YouTube', href: '#' },

@@ -1,7 +1,6 @@
 <script setup>
 import { SearchX, AlertTriangle } from 'lucide-vue-next'
 
-// Shared empty / error block (DESIGN.md §5: every data screen has these states).
 defineProps({ type: { type: String, default: 'empty' }, title: String, text: String })
 defineEmits(['retry'])
 </script>

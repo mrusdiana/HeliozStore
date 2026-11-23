@@ -1,41 +1,60 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/admin/PageHeader.vue'
 import ImageUpload from '@/components/admin/ImageUpload.vue'
-import { adminGames, adminProducts } from '@/data/mock'
+import api from '@/services/api'
+import { firstError, saveForm } from '@/services/adminForm'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
-// TODO: API — when editing, load the package from the API instead of the mock.
-const editing = adminProducts.find((p) => p.id === Number(route.params.id))
+const id = route.params.id
+const editing = ref(null)
+const adminGames = ref([])
 
 const form = reactive({
-  game_id: editing?.game_id ?? adminGames[0].id,
-  name: editing?.name ?? '',
-  item_amount: editing?.item_amount ?? null,
-  price: editing?.price ?? null,
-  original_price: editing?.original_price ?? null,
-  stock: editing?.stock ?? 0,
-  is_active: editing?.is_active ?? true,
+  game_id: Number(route.query.game_id) || null,
+  name: '',
+  item_amount: null,
+  price: null,
+  original_price: null,
+  stock: 0,
+  is_active: true,
   image: null,
 })
+const error = ref('')
 const saving = ref(false)
-// Mirrors the backend rule so the admin sees it before submitting.
 const promoError = computed(() =>
   form.original_price && form.price && form.original_price <= form.price ? 'Original price must be higher than Price.' : '',
 )
 
+onMounted(async () => {
+  adminGames.value = (await api.get('/admin/games')).data
+  form.game_id ??= adminGames.value[0]?.id
+  if (!id) return
+  const p = (await api.get(`/admin/products/${id}`)).data
+  editing.value = p
+  Object.assign(form, {
+    game_id: p.game_id, name: p.name, item_amount: p.item_amount, price: p.price,
+    original_price: p.original_price, stock: p.stock, is_active: p.is_active,
+  })
+})
+
 async function save() {
   if (promoError.value) return
   saving.value = true
-  // TODO: API — FormData → POST /admin/products or POST /admin/products/{id} with _method=PUT.
-  await new Promise((r) => setTimeout(r, 500))
-  saving.value = false
-  toast.show('Package saved')
-  router.push('/admin/packages')
+  error.value = ''
+  try {
+    await saveForm('products', id, form)
+    toast.show('Package saved')
+    router.push({ path: '/admin/packages', query: { game_id: form.game_id } })
+  } catch (e) {
+    error.value = firstError(e)
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 
@@ -62,6 +81,7 @@ async function save() {
       <input v-model="form.is_active" type="checkbox" class="size-5 accent-primary" />
       <span class="font-semibold">Active</span><span class="text-sm text-muted">Can be bought</span>
     </label>
+    <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     <div class="flex justify-end gap-2 border-t border-line pt-5">
       <RouterLink to="/admin/packages" class="btn-ghost">Cancel</RouterLink>
       <button type="submit" class="btn-primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save package' }}</button>

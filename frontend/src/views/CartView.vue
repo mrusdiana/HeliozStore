@@ -1,32 +1,46 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ShoppingCart } from 'lucide-vue-next'
 import CartItem from '@/components/store/CartItem.vue'
 import StatusState from '@/components/ui/StatusState.vue'
 import { useCartStore } from '@/stores/cart'
 import { formatMoney } from '@/utils/format'
+import { useToastStore } from '@/stores/toast'
+import { errorMessage } from '@/services/api'
 
 const cart = useCartStore()
-// TODO: API — GET /cart on mount; use `total` and `can_checkout` from the response instead of computing here.
-const loading = ref(false)
+const toast = useToastStore()
+const loading = ref(true)
+const error = ref(false)
+
+async function load() {
+  loading.value = true
+  error.value = false
+  try {
+    await cart.load()
+  } catch {
+    error.value = true
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
 
 const groups = computed(() => {
   const map = {}
   for (const item of cart.items) (map[item.game.slug] ??= { game: item.game, items: [] }).items.push(item)
   return Object.values(map)
 })
-const total = computed(() => cart.items.reduce((s, i) => s + i.product.price * i.quantity, 0))
-const canCheckout = computed(() => cart.items.length && cart.items.every((i) => !i.problem))
 
-function setQty(item, q) {
-  // TODO: API — PATCH /cart/items/{id} { quantity } and replace cart.items with the response.
-  item.quantity = q
-  item.problem = q > item.product.stock ? 'insufficient_stock' : null
+async function run(action) {
+  try {
+    await action()
+  } catch (e) {
+    toast.show(e.response?.data?.errors?.quantity?.[0] ?? errorMessage(e), 'danger')
+  }
 }
-function remove(item) {
-  // TODO: API — DELETE /cart/items/{id}.
-  cart.items = cart.items.filter((i) => i.id !== item.id)
-}
+const setQty = (item, q) => run(() => cart.update(item.id, q))
+const remove = (item) => run(() => cart.remove(item.id))
 </script>
 
 <template>
@@ -35,6 +49,7 @@ function remove(item) {
 
     <div v-if="loading" class="space-y-3"><div v-for="n in 3" :key="n" class="skeleton h-24" /></div>
 
+    <StatusState v-else-if="error" type="error" @retry="load" />
     <StatusState v-else-if="!cart.items.length" title="Your cart is empty." text="Pick a game and add a package to get started.">
       <RouterLink to="/" class="btn-primary mt-2"><ShoppingCart class="size-4" aria-hidden="true" />Browse games</RouterLink>
     </StatusState>
@@ -52,9 +67,9 @@ function remove(item) {
       <aside class="card sticky top-24 space-y-4 p-5" aria-label="Cart total">
         <div class="flex items-baseline justify-between">
           <span class="text-muted">Total</span>
-          <span class="price text-[26px]" aria-live="polite">{{ formatMoney(total) }}</span>
+          <span class="price text-[26px]" aria-live="polite">{{ formatMoney(cart.total) }}</span>
         </div>
-        <RouterLink v-if="canCheckout" to="/checkout" class="btn-primary w-full">Checkout</RouterLink>
+        <RouterLink v-if="cart.canCheckout" to="/checkout" class="btn-primary w-full">Checkout</RouterLink>
         <template v-else>
           <button type="button" class="btn-primary w-full" disabled>Checkout</button>
           <p class="text-center text-[13px] text-danger">Fix the highlighted items to continue.</p>

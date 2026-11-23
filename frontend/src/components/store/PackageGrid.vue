@@ -3,7 +3,6 @@ import { Check } from 'lucide-vue-next'
 import ItemIcon from '@/components/ui/ItemIcon.vue'
 import { formatMoney } from '@/utils/format'
 
-// Radio group: arrow keys move between packages, Space/click selects (DESIGN.md §7).
 const selected = defineModel({ type: [Number, null], default: null })
 const props = defineProps({ packages: { type: Array, required: true }, currency: String })
 

@@ -1,7 +1,6 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 
-// Native <dialog>: Esc closes and focus returns to the opener automatically.
 const props = defineProps({ open: Boolean, title: String, text: String, confirmLabel: { type: String, default: 'Delete' } })
 const emit = defineEmits(['confirm', 'cancel'])
 const el = ref()

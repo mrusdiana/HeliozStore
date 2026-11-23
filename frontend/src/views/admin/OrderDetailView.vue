@@ -1,18 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Copy, Check } from 'lucide-vue-next'
 import PageHeader from '@/components/admin/PageHeader.vue'
 import OrderStatusBadge from '@/components/ui/OrderStatusBadge.vue'
 import StatusState from '@/components/ui/StatusState.vue'
-import { orders } from '@/data/mock'
+import api, { errorMessage } from '@/services/api'
+import { useLoad } from '@/composables/useLoad'
 import { formatAccount, formatDate, formatMoney } from '@/utils/format'
 import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const toast = useToastStore()
-// TODO: API — GET /admin/orders/{number}.
-const order = computed(() => orders.find((o) => o.order_number === route.params.number))
+const { data: order, loading, error } = useLoad(async () => (await api.get(`/admin/orders/${route.params.number}`)).data.data)
+const completing = ref(false)
 const copied = ref(null)
 
 async function copy(item) {
@@ -20,15 +21,23 @@ async function copy(item) {
   copied.value = item.id
   setTimeout(() => (copied.value = null), 1500)
 }
-function complete() {
-  // TODO: API — POST /admin/orders/{number}/complete, then reload.
-  toast.show('Order marked as completed')
+async function complete() {
+  completing.value = true
+  try {
+    order.value = (await api.post(`/admin/orders/${route.params.number}/complete`)).data.data
+    toast.show('Order marked as completed')
+  } catch (e) {
+    toast.show(errorMessage(e), 'danger')
+  } finally {
+    completing.value = false
+  }
 }
 </script>
 
 <template>
   <PageHeader :title="order?.order_number ?? 'Order'" back-to="/admin/orders" />
-  <StatusState v-if="!order" title="We couldn't find that." />
+  <div v-if="loading" class="grid gap-4 lg:grid-cols-[1fr_320px]"><div class="skeleton h-64" /><div class="skeleton h-64" /></div>
+  <StatusState v-else-if="error || !order" title="We couldn't find that." />
   <div v-else class="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
     <section class="card" aria-label="Items">
       <ul class="divide-y divide-line">
@@ -58,7 +67,7 @@ function complete() {
         <div class="flex justify-between gap-2"><dt class="text-muted">Paid</dt><dd>{{ formatDate(order.paid_at) || '—' }}</dd></div>
         <div class="flex justify-between gap-2"><dt class="text-muted">Payment</dt><dd class="font-mono uppercase">{{ order.payments.at(-1)?.status ?? "—" }}</dd></div>
       </dl>
-      <button v-if="order.status === 'paid'" type="button" class="btn-primary w-full" @click="complete">Mark as completed</button>
+      <button v-if="order.status === 'paid'" type="button" class="btn-primary w-full" :disabled="completing" @click="complete">{{ completing ? 'Saving…' : 'Mark as completed' }}</button>
     </aside>
   </div>
 </template>

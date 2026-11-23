@@ -9,7 +9,8 @@ import StepCard from '@/components/store/StepCard.vue'
 import AccountForm from '@/components/store/AccountForm.vue'
 import PackageGrid from '@/components/store/PackageGrid.vue'
 import PaymentMethodPicker from '@/components/store/PaymentMethodPicker.vue'
-import { games, packagesBySlug, paymentLabel } from '@/data/mock'
+import { paymentLabel } from '@/data/content'
+import api, { errorMessage } from '@/services/api'
 import { formatAccount, formatMoney } from '@/utils/format'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
@@ -21,10 +22,23 @@ const auth = useAuthStore()
 const cart = useCartStore()
 const toast = useToastStore()
 
-// TODO: API — GET /games/{slug} (404 → not found state). No banner_url → the header uses the blurred icon.
-const loading = ref(false)
-const game = computed(() => games.find((g) => g.slug === route.params.slug))
-const packages = computed(() => packagesBySlug[route.params.slug] ?? [])
+const loading = ref(true)
+const error = ref(false)
+const game = ref(null)
+const packages = computed(() => game.value?.packages ?? [])
+
+async function load() {
+  loading.value = true
+  error.value = false
+  try {
+    game.value = (await api.get(`/games/${route.params.slug}`)).data.data
+  } catch (e) {
+    game.value = null
+    error.value = e.response?.status !== 404
+  } finally {
+    loading.value = false
+  }
+}
 
 const account = reactive({})
 const selectedId = ref(Number(route.query.package) || null)
@@ -32,13 +46,14 @@ const quantity = ref(1)
 const paymentMethod = ref(null)
 const contact = reactive({ email: auth.user?.email ?? '', whatsapp: '' })
 const adding = ref(false)
-const serverErrors = ref({}) // fill from 422 `errors`
+const serverErrors = ref({})
 
 watch(() => route.params.slug, () => {
   Object.keys(account).forEach((k) => delete account[k])
   selectedId.value = Number(route.query.package) || null
   quantity.value = 1
-})
+  load()
+}, { immediate: true })
 watch(selectedId, () => (quantity.value = 1))
 watch(() => auth.user, (u) => u && !contact.email && (contact.email = u.email))
 
@@ -83,10 +98,16 @@ function buyNow() {
 async function addToCart() {
   if (!auth.isSignedIn) return router.push({ name: 'login', query: { redirect: route.fullPath } })
   adding.value = true
-  // TODO: API — POST /cart/items { product_id, quantity, account_data }, then cart.items = response.items.
-  await new Promise((r) => setTimeout(r, 400))
-  adding.value = false
-  toast.show('Added to cart')
+  serverErrors.value = {}
+  try {
+    await cart.add({ product_id: selected.value.id, quantity: quantity.value, account_data: { ...account } })
+    toast.show('Added to cart')
+  } catch (e) {
+    serverErrors.value = e.response?.data?.errors ?? {}
+    toast.show(e.response?.data?.errors?.quantity?.[0] ?? errorMessage(e), 'danger')
+  } finally {
+    adding.value = false
+  }
 }
 
 const perks = [
@@ -102,6 +123,10 @@ const perks = [
     <div class="skeleton h-64" />
   </div>
 
+  <div v-else-if="error" class="container-app pt-10">
+    <StatusState type="error" @retry="load" />
+  </div>
+
   <div v-else-if="!game" class="container-app pt-10">
     <StatusState title="We couldn't find that." text="This game may be unavailable right now.">
       <RouterLink to="/" class="btn-secondary mt-2">Browse games</RouterLink>
@@ -109,9 +134,7 @@ const perks = [
   </div>
 
   <div v-else class="pb-28 lg:pb-0">
-    <!-- Full-width header: banner, or the blurred icon when the game has no banner -->
     <header class="relative isolate overflow-hidden">
-      <!-- The mask fades the whole background (image + overlays) to transparent, so it blends into the page with no edge -->
       <div class="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
         <AppImage v-if="game.banner_url" :src="game.banner_url" :alt="''" eager class="object-[center_20%]" />
         <AppImage v-else :src="game.image_url" :alt="''" eager class="scale-125 blur-2xl saturate-150" />
@@ -195,7 +218,7 @@ const perks = [
                 type="email"
                 autocomplete="email"
                 class="field"
-                placeholder="you@example.com"
+                placeholder="Email"
                 :aria-invalid="!!contact.email && !emailValid"
                 aria-describedby="contact-email-msg"
               />
@@ -212,7 +235,7 @@ const perks = [
                 inputmode="tel"
                 autocomplete="tel"
                 class="field font-mono"
-                placeholder="081234567890"
+                placeholder="Input number"
                 :aria-invalid="!whatsappValid"
                 aria-describedby="contact-wa-msg"
               />
@@ -229,7 +252,6 @@ const perks = [
         </StepCard>
       </div>
 
-      <!-- Desktop: sticky order summary -->
       <aside class="card sticky top-24 hidden space-y-5 p-6 lg:block" aria-label="Order summary">
         <div class="flex items-center justify-between">
           <h2 class="text-xl font-bold tracking-tight">Order summary</h2>
@@ -261,7 +283,6 @@ const perks = [
       </aside>
     </div>
 
-    <!-- Mobile: glass bottom bar -->
     <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
       <div class="container-app flex items-center gap-3 py-3">
         <div class="min-w-0 flex-1">

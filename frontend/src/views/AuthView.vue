@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLogo from '@/components/ui/AppLogo.vue'
 import { useAuthStore } from '@/stores/auth'
+import { errorMessage } from '@/services/api'
 
 const props = defineProps({ mode: { type: String, default: 'login' } })
 const route = useRoute()
@@ -11,16 +12,20 @@ const isLogin = computed(() => props.mode === 'login')
 const auth = useAuthStore()
 
 const form = reactive({ name: '', email: '', password: '', password_confirmation: '' })
-const errors = ref({}) // fill from 422 `errors` (e.g. { email: ['Incorrect email or password.'] })
+const errors = ref({})
 const submitting = ref(false)
 
 async function submit() {
   submitting.value = true
-  // TODO: API — POST /auth/login or /auth/register, save the token, set auth.user.
-  await new Promise((r) => setTimeout(r, 500))
-  auth.mockSignIn(form)
-  submitting.value = false
-  router.push(route.query.redirect || (auth.isAdmin ? '/admin' : '/'))
+  errors.value = {}
+  try {
+    await (isLogin.value ? auth.login(form) : auth.register(form))
+    router.push(route.query.redirect || (auth.isAdmin ? '/admin' : '/'))
+  } catch (e) {
+    errors.value = e.response?.data?.errors ?? { email: [errorMessage(e)] }
+  } finally {
+    submitting.value = false
+  }
 }
 
 const fields = computed(() => [
@@ -57,9 +62,6 @@ const fields = computed(() => [
           {{ submitting ? (isLogin ? 'Signing in…' : 'Creating account…') : isLogin ? 'Sign in' : 'Create account' }}
         </button>
       </form>
-      <p class="mt-4 rounded-btn bg-surface-2 p-3 text-center text-xs text-muted">
-        Demo: any email signs in as a buyer. Use <span class="font-mono text-text">admin@example.com</span> for the admin panel.
-      </p>
       <p class="mt-6 text-center text-sm text-muted">
         {{ isLogin ? 'New here?' : 'Already have an account?' }}
         <RouterLink :to="{ name: isLogin ? 'register' : 'login', query: route.query }" class="font-semibold text-primary hover:underline">

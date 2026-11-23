@@ -1,10 +1,9 @@
 <script setup>
 import { ref } from 'vue'
 import { Check, ChevronDown } from 'lucide-vue-next'
-import { paymentMethods } from '@/data/mock'
+import { paymentMethods } from '@/data/content'
 import { formatMoney } from '@/utils/format'
 
-// Uniform accordion groups (DESIGN.md §3). `total` is shown per method; no admin fee in the MVP.
 const selected = defineModel({ type: [String, null], default: null })
 defineProps({ total: { type: Number, default: 0 } })
 const open = ref(null)
@@ -35,7 +34,6 @@ const picked = (g) => g.items.find((m) => m.value === selected.value)
         <ChevronDown class="ml-auto size-5 shrink-0 text-muted transition duration-200" :class="open === g.group && 'rotate-180'" aria-hidden="true" />
       </button>
 
-      <!-- One row of logos; chips shrink instead of wrapping -->
       <div class="flex justify-end gap-1 border-t border-line bg-surface-2/50 px-3 py-2 sm:gap-1.5 sm:px-4" aria-hidden="true">
         <span v-for="l in strip(g)" :key="l" class="flex h-4 min-w-0 max-w-12 flex-1 items-center justify-center rounded-[3px] bg-white px-0.5 sm:h-5 sm:max-w-14 sm:px-1">
           <img :src="logo(l)" alt="" class="max-h-full max-w-full" loading="lazy" />
