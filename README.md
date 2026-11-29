@@ -35,15 +35,27 @@ This is **Task 4 (E-Commerce Website)** of the Full Stack Development internship
 
 ---
 
+## 🎬 Demo video
+
+[▶ Watch the demo video](https://youtu.be/HWIqBQjyqII): a guest tops up Mobile Legends and pays with QRIS through Midtrans Snap, tracks the order, a signed-in buyer uses the cart, and the admin checks the dashboard, orders and packages.
+
+---
+
 ## 🖼️ Screenshots
 
-| Home | Game page | Checkout |
+| Home | Game page | Payment method & cart |
 |------|-----------|----------|
-| ![Home](screenshots/home.png) | ![Game](screenshots/game.png) | ![Checkout](screenshots/checkout.png) |
+| ![Home](<screenshots/home.png>) | ![Game](<screenshots/Game page.png>) | ![Payment](<screenshots/Payment Method and cart.png>) |
 
-| Track order | Admin dashboard | Mobile |
-|-------------|-----------------|--------|
-| ![Track](screenshots/track.png) | ![Dashboard](screenshots/admin-dashboard.png) | ![Mobile](screenshots/mobile.png) |
+| Midtrans popup | Track order | Order history |
+|----------------|-------------|---------------|
+| ![Midtrans](<screenshots/Popup midtrans.png>) | ![Track](<screenshots/Track Order.png>) | ![History](<screenshots/History Order.png>) |
+
+| Admin dashboard | Game control | Order control |
+|-----------------|--------------|---------------|
+| ![Dashboard](<screenshots/Dashboard Admin.png>) | ![Games](<screenshots/Game Control.png>) | ![Orders](<screenshots/Order Control.png>) |
+
+<p align="center"><img src="screenshots/mobile.png" alt="Mobile" width="260"/> <img src="screenshots/mobile%202.png" alt="Mobile 2" width="260"/></p>
 
 ---
 
